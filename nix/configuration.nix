@@ -1147,7 +1147,7 @@ in
         ${pkgs.fuzzel}/bin/fuzzel --dmenu --prompt 'power> ' --lines 5 --width 20) || exit 0
       case "$choice" in
         Lock) loginctl lock-session ;;
-        Suspend) systemctl suspend ;;
+        Suspend) systemctl suspend-then-hibernate ;;   # hibernates if the battery gets low (power.nix)
         Restart) systemctl reboot ;;
         "Shut down") systemctl poweroff ;;
       esac
