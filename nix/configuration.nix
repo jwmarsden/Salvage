@@ -330,6 +330,7 @@ in
       # the override once nixpkgs moves on.
       (obsidian.override { electron = electron_44; })
       slack
+      discord # Discord desktop app (unfree)
       teams-for-linux # unofficial Microsoft Teams desktop app (wraps the web app)
       snapshot # GNOME camera app: photos and video from the FaceTime HD webcam
       gimp # image editor
