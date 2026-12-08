@@ -8,6 +8,7 @@
     <child><object class="GtkMenuItem" id="all"><property name="label">Reconnect all paired</property></object></child>
     <child><object class="GtkSeparatorMenuItem" id="sep1"/></child>
     <child><object class="GtkMenuItem" id="repair"><property name="label">Re-pair mouse…</property></object></child>
+    <child><object class="GtkMenuItem" id="pair"><property name="label">Pair new mouse…</property></object></child>
     <child><object class="GtkMenuItem" id="reset"><property name="label">Reset Bluetooth adapter</property></object></child>
     <child><object class="GtkSeparatorMenuItem" id="sep2"/></child>
     <child><object class="GtkMenuItem" id="manager"><property name="label">Bluetooth manager</property></object></child>

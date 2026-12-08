@@ -982,8 +982,9 @@ in
     # (waybar/bluetooth-menu.xml) runs the rest: `waybar-bluetooth connect
     # mouse|headphones|all` wakes a paired device's link (a few tries, with a
     # scan between, as a sleeping LE mouse only answers when it advertises);
-    # `repair mouse` forgets and pairs it again; `reset` turns the adapter off
-    # and on and reconnects. Signal 9 refreshes the icon.
+    # `repair mouse` forgets and pairs it again; `pair` pairs a mouse that
+    # isn't paired at all; `reset` turns the adapter off and on and reconnects.
+    # Signal 9 refreshes the icon.
     (writeShellScriptBin "waybar-bluetooth" ''
       bt=${pkgs.bluez}/bin/bluetoothctl
       jq=${pkgs.jq}/bin/jq
@@ -1016,6 +1017,43 @@ in
         notify "$n" "Couldn't connect. If it keeps failing, right-click → Re-pair." 10000
         return 1
       }
+      # An unpaired mouse heard advertising (it has an RSSI), from one D-Bus
+      # query rather than a bluetoothctl call per nearby device
+      new_mouse() {
+        ${pkgs.systemd}/bin/busctl --system --json=short call org.bluez / org.freedesktop.DBus.ObjectManager GetManagedObjects 2>/dev/null \
+          | $jq -r '.data[0] | to_entries[] | .value["org.bluez.Device1"] // empty
+                    | select(.Icon.data == "input-mouse" and .Paired.data == false and .RSSI != null) | .Address.data' | head -1
+      }
+      # Pair, trust and connect: $1 a MAC, or empty for the first unpaired
+      # mouse in pairing mode. All in ONE bluetoothctl session, and the scan is
+      # stopped before pairing: on this MacBook's Broadcom adapter a pair hangs
+      # while a scan runs, and a device found by another bluetoothctl process
+      # is "not available" to this one.
+      pair_session() {
+        local want=$1 mac="" dir ok=1
+        dir=$(mktemp -d); mkfifo "$dir/in"
+        $bt <"$dir/in" >"$dir/out" 2>&1 &
+        exec 7>"$dir/in"
+        say() { echo "$1" >&7; }
+        say "power on"; say "agent on"; say "default-agent"; say "scan le"
+        for i in $(seq 60); do
+          sleep 1
+          if [ -n "$want" ]; then $bt info "$want" >/dev/null 2>&1 && { mac=$want; break; }
+          else mac=$(new_mouse); [ -n "$mac" ] && break; fi
+        done
+        if [ -n "$mac" ]; then
+          say "scan off"; sleep 1; say "pair $mac"
+          for i in $(seq 30); do $bt info "$mac" 2>/dev/null | grep -q 'Paired: yes' && { ok=0; break; }; sleep 1; done
+          if [ $ok = 0 ]; then
+            say "trust $mac"; sleep 1; say "connect $mac"
+            for i in $(seq 15); do connected "$mac" && break; sleep 1; done
+          fi
+        fi
+        say "scan off"; say "quit"; exec 7>&-; wait
+        rm -rf "$dir"
+        [ $ok = 0 ] && echo "$mac"
+        return $ok
+      }
       case "''${1:-}" in
         connect)
           $bt power on >/dev/null 2>&1
@@ -1024,19 +1062,20 @@ in
           for m in $macs; do connect "$m"; done
           refresh ;;
         repair)
+          # forget the paired mouse and pair it again
           mac=$(devices "''${2:-mouse}" | head -1)
-          [ -z "$mac" ] && { notify Bluetooth "No paired ''${2:-mouse} found"; exit 1; }
+          [ -z "$mac" ] && { notify Bluetooth "No paired ''${2:-mouse} found: use Pair new mouse"; exit 1; }
           n=$(name "$mac")
-          notify "$n" "Put it in pairing mode now (hold its button until the light blinks)…" 30000
+          notify "$n" "Put it in pairing mode now (hold its button until the light blinks fast)…" 60000
           $bt remove "$mac" >/dev/null 2>&1
-          $bt --timeout 25 scan on >/dev/null 2>&1 &
-          for i in $(seq 25); do $bt info "$mac" >/dev/null 2>&1 && break; sleep 1; done
-          if $bt --timeout 20 pair "$mac" >/dev/null 2>&1; then
-            $bt trust "$mac" >/dev/null 2>&1
-            $bt --timeout 10 connect "$mac" >/dev/null 2>&1
-          fi
-          wait
-          if connected "$mac"; then notify "$n" "Paired and connected"; else notify "$n" "Didn't pair: try again with it in pairing mode" 10000; fi
+          if pair_session "$mac" >/dev/null && connected "$mac"; then notify "$n" "Paired and connected"
+          else notify "$n" "Didn't pair: try again with it in pairing mode" 10000; fi
+          refresh ;;
+        pair)
+          # a mouse that isn't paired at all (new, or its pairing was lost)
+          notify "Pair new mouse" "Put the mouse in pairing mode now (hold its button until the light blinks fast)…" 60000
+          if mac=$(pair_session ""); then notify "$(name "$mac")" "Paired and connected"
+          else notify "Pair new mouse" "No mouse paired: none was heard in pairing mode, or it didn't finish. Try again." 10000; fi
           refresh ;;
         reset)
           notify Bluetooth "Restarting the adapter…"
