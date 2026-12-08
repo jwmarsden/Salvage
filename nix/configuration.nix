@@ -566,6 +566,18 @@ in
       categories = [ "AudioVideo" "Audio" "Player" ];
     };
 
+    # Steam's Big Picture inside gamescope (programs.gamescope, below), full
+    # screen at the display's 2304x1440, so it and its games are sharp. Quit
+    # Steam first if it's already running: a second `steam` only hands over
+    # to the running one, outside gamescope.
+    xdg.desktopEntries.steam-gamescope = {
+      name = "Steam (gamescope)";
+      comment = "Steam Big Picture at full resolution in gamescope";
+      exec = "gamescope -W 2304 -H 1440 -f -e -- steam -gamepadui";
+      icon = "steam";
+      categories = [ "Game" ];
+    };
+
     # ArtCraft apps (AppImages the ArtCraft Launcher installs and updates in
     # ~/Applications) as handlers for their file types. Their own desktop
     # entries quote the AppImage's path in Exec, which xdg-open (xdg-mime)
@@ -1236,6 +1248,15 @@ in
 
   # Steam (also enables 32-bit graphics libraries for games).
   programs.steam.enable = true;
+
+  # gamescope: Valve's Wayland compositor, for Steam and games at the
+  # display's full resolution (the Steam client itself is X11 only, so it's
+  # drawn at scale 1 and stretched). "Steam (gamescope)" in the launcher runs
+  # Big Picture in it; a game alone gets it from its Steam launch options:
+  #   gamescope -W 2304 -H 1440 -f -- %command%
+  # No capSysNice: bubblewrap (Steam's sandbox) won't run a binary with
+  # capabilities, which breaks gamescope in launch options.
+  programs.gamescope.enable = true;
 
   # AppImages (e.g. Open IFC Viewer in ~/Applications): run with appimage-run,
   # or directly / by double-click (binfmt).
