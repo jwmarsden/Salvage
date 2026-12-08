@@ -273,6 +273,26 @@ in
   programs.nh.enable = true;
   environment.sessionVariables.NH_FILE = "<nixpkgs/nixos>";
 
+  # Craft apps (ArtCraft Launcher AppImages) on native Wayland, sharp at the
+  # display's scale 2; they default to XWayland, as winit only supports
+  # dragging files into a window on X11, so that's what's given up.
+  # PhotoCraft, TextureCraft and VectorCraft are on Wayland already: they
+  # move to XWayland only with a pen tablet attached, where the pen needs it,
+  # so their *_NATIVE_WAYLAND isn't set. MailCraft is native Wayland unless
+  # its "Close to tray" option is on (closeToTray in ~/.config/mailcraft/ui.json):
+  # the tray needs X11, so it then starts on XWayland, blurry at scale 2.
+  # Turned off 1 Dec 2026. PdfCraft has no switch.
+  environment.sessionVariables = {
+    WORDCRAFT_WAYLAND = "1";
+    GRIDCRAFT_WAYLAND = "1";
+    DECKCRAFT_WAYLAND = "1";
+    CADCRAFT_WAYLAND = "1";
+    DESIGNCRAFT_WAYLAND = "1";
+    FILMCRAFT_WAYLAND = "1";
+    LIGHTCRAFT_WAYLAND = "1";
+    SOUNDCRAFT_WAYLAND = "1";
+  };
+
   # Define a user account. Don't forget to set a password with ‘passwd’.
   users.users.jwm = {
     isNormalUser = true;
